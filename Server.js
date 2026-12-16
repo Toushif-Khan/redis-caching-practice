@@ -5,7 +5,28 @@ const app = express();
 
 app.use(express.json());
 
-    app.get('/products' , async(req,res)=>{
+         const rateLimiter = async(req,res,next)=>{
+            const  ip  = req.ip;
+
+            const key = `rate-limit:${ip}`;
+
+            const count = await client.incr(key);
+
+            if(count===1){
+              await client.expire(key , 60);
+            }
+
+            if(count > 5){
+                return res.status(429).json({
+                    message: "too many request"
+                })
+            }
+
+            next();
+
+    }
+
+    app.get('/products' , rateLimiter, async(req,res)=>{
         try{
         const cachedData = await client.get('products');
 
@@ -67,6 +88,7 @@ app.use(express.json());
         return res.json(response.data);
     })
 
+   
    
 app.listen(8000, () => {
     console.log("app is listening at port 8000")
